@@ -45,10 +45,10 @@ function httpHandler(req, urlStr) {
 
     // Cache policy: immutable release/archive assets cache long; raw/api short
     let cacheTtl = 0
-    if (/\/(releases|archive)\//i.test(urlStr)) cacheTtl = 3600
-    else if (/raw\.(githubusercontent|github)\.com/i.test(urlStr)) cacheTtl = 60
-    else if (/api\.github\.com/i.test(urlStr)) cacheTtl = 30
-    else if (/gist\./i.test(urlStr)) cacheTtl = 60
+    if (/\/(releases|archive)\//i.test(urlStr)) cacheTtl = 86400
+    else if (/raw\.(githubusercontent|github)\.com/i.test(urlStr)) cacheTtl = 300
+    else if (/api\.github\.com/i.test(urlStr)) cacheTtl = 60
+    else if (/gist\./i.test(urlStr)) cacheTtl = 300
 
     const fetchInit = {
         method: req.method,
