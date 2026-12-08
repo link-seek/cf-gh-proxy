@@ -50,24 +50,48 @@ function httpHandler(req, urlStr) {
     else if (/api\.github\.com/i.test(urlStr)) cacheTtl = 60
     else if (/gist\./i.test(urlStr)) cacheTtl = 300
 
+    // Filter hop-by-hop / CF-internal headers to reduce overhead & avoid leaking
+    const HOP = new Set(['connection','keep-alive','proxy-authenticate','proxy-authorization','te','trailers','transfer-encoding','upgrade','host','cf-connecting-ip','cf-ray','cf-visitor','cf-ipcountry','cf-request-id','cdn-loop','cf-worker'])
+    const headers = new Headers()
+    for (const [k,v] of req.headers) {
+        if (!HOP.has(k.toLowerCase())) headers.set(k, v)
+    }
+
     const fetchInit = {
         method: req.method,
-        headers: new Headers(req.headers),
+        headers: headers,
         redirect: 'manual',
         body: req.body,
     }
     if (req.method === 'GET' && cacheTtl > 0) {
-        fetchInit.cf = { cacheTtl: cacheTtl, cacheEverything: true }
+        fetchInit.cf = {
+            cacheTtl: cacheTtl,
+            cacheEverything: true,
+            cacheTtlByStatus: { '200-299': cacheTtl, '404': 60, '500-599': 0 },
+        }
     }
-    return proxy(new URL(urlStr), fetchInit)
+    return proxy(new URL(urlStr), fetchInit, 0, cacheTtl)
 }
 
-async function proxy(urlObj, reqInit, depth = 0) {
+async function proxy(urlObj, reqInit, depth = 0, cacheTtl = 0, retries = 1) {
     if (depth > 10) {
         return new Response('too many redirects', { status: 508 })
     }
 
-    const res = await fetch(urlObj.href, reqInit)
+    let res
+    try {
+        res = await fetch(urlObj.href, reqInit)
+    } catch (e) {
+        if (retries > 0 && reqInit.method === 'GET') {
+            return proxy(urlObj, reqInit, depth, cacheTtl, retries - 1)
+        }
+        throw e
+    }
+    // Retry on 5xx for idempotent GET
+    if (reqInit.method === 'GET' && res.status >= 500 && res.status < 600 && retries > 0) {
+        return proxy(urlObj, reqInit, depth, cacheTtl, retries - 1)
+    }
+
     const resHdrNew = new Headers(res.headers)
 
     const loc = resHdrNew.get('location')
@@ -76,7 +100,7 @@ async function proxy(urlObj, reqInit, depth = 0) {
             resHdrNew.set('location', PREFIX + loc)
         } else if (!reqInit.body) {
             reqInit.redirect = 'follow'
-            return proxy(new URL(loc, urlObj), reqInit, depth + 1)
+            return proxy(new URL(loc, urlObj), reqInit, depth + 1, cacheTtl)
         }
     }
 
@@ -85,6 +109,10 @@ async function proxy(urlObj, reqInit, depth = 0) {
     resHdrNew.delete('content-security-policy')
     resHdrNew.delete('content-security-policy-report-only')
     resHdrNew.delete('clear-site-data')
+
+    if (cacheTtl > 0 && res.status >= 200 && res.status < 300) {
+        resHdrNew.set('cache-control', 'public, max-age=' + cacheTtl + ', stale-while-revalidate=' + Math.floor(cacheTtl/2))
+    }
 
     return new Response(res.body, { status: res.status, headers: resHdrNew })
 }
