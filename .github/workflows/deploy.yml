@@ -28,8 +28,10 @@ jobs:
         continue-on-error: true
         env:
           CF_ROUTE_TOKEN: ${{ secrets.CF_ROUTE_TOKEN }}
+          CF_PARENT_TOKEN: ${{ secrets.CF_PARENT_TOKEN }}
         run: |
-          TOKEN="${CF_ROUTE_TOKEN:-$CLOUDFLARE_API_TOKEN}"
+          TOKEN="${CF_ROUTE_TOKEN:-${CF_PARENT_TOKEN:-$CLOUDFLARE_API_TOKEN}}"
+          echo "token present: $([ -n "$TOKEN" ] && echo yes || echo no)"
           ZONE="4cdd8779bc924de8f682abf0a765f51c"
           curl -sS -X POST \
             -H "Authorization: Bearer $TOKEN" \
