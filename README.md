@@ -39,6 +39,13 @@ Edit `src/index.js` top constants:
 - `Config.jsdelivr` — 0 direct proxy, 1 redirect to jsDelivr CDN
 - `whiteList` — allowed path substrings (empty = allow all)
 
+Cache policy (in `httpHandler`):
+- release/archive: 86400s (1 day)
+- raw/gist: 300s (5 min)
+- api: 60s
+- cached responses include `Cache-Control: public, max-age=..., stale-while-revalidate=...`
+- CF edge cache via `cf.cacheTtl` + `cacheEverything`
+
 ## CI / CD
 
 GitHub Actions (`.github/workflows/deploy.yml`) deploys on push to `main` or manual dispatch.
@@ -46,6 +53,6 @@ GitHub Actions (`.github/workflows/deploy.yml`) deploys on push to `main` or man
 Required repository secrets:
 - `CLOUDFLARE_API_TOKEN` — token with `Workers Scripts:Edit` (deploy worker)
 - `CLOUDFLARE_ACCOUNT_ID` — `47ce24ced58f17c9fb15351adcbe67d4`
-- `CF_ROUTE_TOKEN` (optional) — privileged token with `Workers Routes:Edit` on zone `linkseek.net.cn`; used to bind `gh.linkseek.net.cn/*`. Falls back to `CLOUDFLARE_API_TOKEN`.
+- `CF_ROUTE_TOKEN` (optional) — privileged token with `Workers Routes:Edit` on zone `linkseek.net.cn`; used to bind `gh.linkseek.net.cn/*`. Falls back to `CF_PARENT_TOKEN` then `CLOUDFLARE_API_TOKEN`.
 
 Route binding is attempted in CI with `continue-on-error: true`; if the token lacks permission, the worker still deploys to `*.workers.dev` and binding can be done manually.
