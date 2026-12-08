@@ -43,12 +43,23 @@ function httpHandler(req, urlStr) {
         urlStr = 'https://' + urlStr
     }
 
-    return proxy(new URL(urlStr), {
+    // Cache policy: immutable release/archive assets cache long; raw/api short
+    let cacheTtl = 0
+    if (/\/(releases|archive)\//i.test(urlStr)) cacheTtl = 3600
+    else if (/raw\.(githubusercontent|github)\.com/i.test(urlStr)) cacheTtl = 60
+    else if (/api\.github\.com/i.test(urlStr)) cacheTtl = 30
+    else if (/gist\./i.test(urlStr)) cacheTtl = 60
+
+    const fetchInit = {
         method: req.method,
         headers: new Headers(req.headers),
         redirect: 'manual',
         body: req.body,
-    })
+    }
+    if (req.method === 'GET' && cacheTtl > 0) {
+        fetchInit.cf = { cacheTtl: cacheTtl, cacheEverything: true }
+    }
+    return proxy(new URL(urlStr), fetchInit)
 }
 
 async function proxy(urlObj, reqInit, depth = 0) {
