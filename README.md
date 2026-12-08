@@ -44,7 +44,8 @@ Edit `src/index.js` top constants:
 GitHub Actions (`.github/workflows/deploy.yml`) deploys on push to `main` or manual dispatch.
 
 Required repository secrets:
-- `CLOUDFLARE_API_TOKEN` — token with `Workers Scripts:Edit` and `Workers Routes:Edit` (zone linkseek.net.cn)
+- `CLOUDFLARE_API_TOKEN` — token with `Workers Scripts:Edit` (deploy worker)
 - `CLOUDFLARE_ACCOUNT_ID` — `47ce24ced58f17c9fb15351adcbe67d4`
+- `CF_ROUTE_TOKEN` (optional) — privileged token with `Workers Routes:Edit` on zone `linkseek.net.cn`; used to bind `gh.linkseek.net.cn/*`. Falls back to `CLOUDFLARE_API_TOKEN`.
 
-Route binding `gh.linkseek.net.cn/*` is declared in `wrangler.toml`; deploy will create it if the token has route permission.
+Route binding is attempted in CI with `continue-on-error: true`; if the token lacks permission, the worker still deploys to `*.workers.dev` and binding can be done manually.

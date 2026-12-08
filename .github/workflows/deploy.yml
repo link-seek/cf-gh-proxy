@@ -21,5 +21,18 @@ jobs:
       - name: Install Wrangler 4
         run: npm install -g wrangler@4
 
-      - name: Deploy to Cloudflare Workers
+      - name: Deploy Worker
         run: wrangler deploy
+
+      - name: Bind custom domain route (optional)
+        continue-on-error: true
+        env:
+          CF_ROUTE_TOKEN: ${{ secrets.CF_ROUTE_TOKEN }}
+        run: |
+          TOKEN="${CF_ROUTE_TOKEN:-$CLOUDFLARE_API_TOKEN}"
+          ZONE="4cdd8779bc924de8f682abf0a765f51c"
+          curl -sS -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/zones/$ZONE/workers/routes" \
+            -d '{"pattern":"gh.linkseek.net.cn/*","script":"gh-proxy"}'
